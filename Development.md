@@ -20,7 +20,7 @@ Contributions are welcome! Whereabouts is a single Home Assistant add-on with a 
 | `.github/workflows/build-region.yml` | Builds regional Valhalla archives from Geofabrik PBFs and merges `regions.json` into the `catalog` GitHub Release. |
 | `tools/` | Catalog sync (`sync_allowed_regions.py`), CI region publisher (`ci/build_and_publish_region.py`), PowerShell/WSL manual tile tooling, smoke/validation scripts. |
 | `screenshots/` | Showcase PNGs, the 30-second `promo.webp` demo, and logo assets. |
-| `addons/valhalla_gb/` | Deprecated 1.x companion add-on (`DOCS.md` retained for deprecation notices only). |
+| `addons/valhalla_gb/` | Retired 1.x companion add-on, no longer offered in the store (`DOCS.md` retained for deprecation notices only). |
 
 ### Add-on backend files
 
@@ -29,7 +29,7 @@ Contributions are welcome! Whereabouts is a single Home Assistant add-on with a 
 | `main.py` | Two uvicorn listeners + finalisation worker, signal handling, startup sequence (Valhalla → zone sync → trip recovery → serve). |
 | `config.py` | `/data/options.json` parsing, env overrides, range clamping, legacy `roadtrack.db` detection. |
 | `models.py`, `db.py`, `migrations/` | SQLAlchemy models, async SQLite engine with WAL pragmas, Alembic migrations (`0001_initial`). |
-| `security.py` | 256-bit token generation (`token_urlsafe(32)`), SHA-256 hashing, constant-time compare, bearer extraction. |
+| `security.py` | 256-bit token generation (`token_urlsafe(32)`), SHA-256 hashing, constant-time compare, reading the token from a Bearer or Basic header. |
 | `parsers.py` | Overland GeoJSON / OwnTracks JSON normalization. |
 | `prefilter.py` | Accuracy gate, teleport guard, future-timestamp guard, parked starburst suppression. |
 | `state_machine.py` | `PARKED` / `MOVING` / `DWELL_PENDING` / `FINALISING` transitions, travel mode handling. |
@@ -59,7 +59,8 @@ Contributions are welcome! Whereabouts is a single Home Assistant add-on with a 
   - `match_trip(points, options) -> {"trip", "edges", "events", "points"}`; `points` preserves input order and adds `speed_limit_mph` stored on raw points for the speed-vs-limit chart.
   - Errors raise; the worker marks a trip `match_failed`, releases the device to `PARKED`, and the UI's **Re-match** retries.
 - `backend.ha` (through `HaClient`): `fetch_zones()` returns `None` when HA is unreachable (an outage must never delete stored places), `[]` when HA answered with no zones. `publish_device()` and `fire_event()` are best-effort and never break ingestion.
-- Ingestion response: `{stored, valid, rejected, trips_started, trips_finished}`, plus `"result": "ok"` on `/ingest/overland` (Overland never deletes a batch without it). Never add `set`, `geocode`, or `error` keys to the Overland reply.
+- Ingestion response of `/ingest/overland`: `{result: "ok", stored, valid, rejected, trips_started, trips_finished}`. Overland never deletes a batch without that `"ok"`. Never add `set`, `geocode`, or `error` keys.
+- Ingestion response of `/ingest/owntracks`: `[]`, the list of messages OwnTracks expects. Anything but a 2xx blocks the phone's queue, so messages of no use here are accepted too.
 - `tests/test_matching_contract.py` drives the real matcher through its `http_transport` option (no Valhalla needed); `tests/test_matching_valhalla.py` replays captured 3.9.3 responses.
 
 ---
@@ -195,7 +196,7 @@ Additional UI map/settings endpoints exist for live map/routing configuration, r
 
 ### Ingestion listener (`8125`, published)
 
-`POST /ingest/overland`, `POST /ingest/owntracks` (per-device `Authorization: Bearer`, constant-time compare against stored hashes), `GET /health`. No UI or read endpoints exist here, and no ingest routes exist on `8099`.
+`POST /ingest/overland`, `POST /ingest/owntracks` (per-device token as `Authorization: Bearer` or as the password of HTTP Basic, constant-time compare against stored hashes), `GET /health`. No UI or read endpoints exist here, and no ingest routes exist on `8099`.
 
 ---
 

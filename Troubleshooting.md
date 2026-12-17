@@ -15,7 +15,7 @@ This page walks through common issues by symptom. Replace placeholders like `<in
    ```
 
 3. **UI loads via sidebar:** open **Whereabouts** from the Home Assistant sidebar. If the panel is missing, check the add-on is started and **Show in sidebar** is enabled on the add-on page.
-4. **Add-on version:** confirm the installed version (current release is `2.0.6`) and update if older.
+4. **Add-on version:** confirm the installed version (current release is `2.0.7`) and update if older.
 
 ---
 
@@ -36,13 +36,15 @@ This page walks through common issues by symptom. Replace placeholders like `<in
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| Ingest returns `401 Invalid token` | Wrong/missing header, extra spaces, or token rotated | Copy the current token again only via a fresh rotation if lost; set header exactly `Authorization: Bearer <token>`. |
+| Ingest returns `401` (OwnTracks on Android: `HTTP code 401` under **☰ → Status**) | Token missing, mistyped, or rotated | Overland: the token is the **Access Token**. OwnTracks: it is the **Password**, and the username must not be empty. Other loggers: the header is exactly `Authorization: Bearer <token>`. If the token is lost, use **Manage devices → Replace token**. |
+| OwnTracks on Android always gets `401` | Whereabouts older than 2.0.7 can't read its sign-in | Update Whereabouts to 2.0.7 or newer. |
 | Ingest returns `400 invalid JSON body` | Proxy/logger sent empty or non-JSON body | Test with a minimal payload via curl; check logger content type. |
 | `curl` to `:8125/health` times out from LAN | Wrong IP, firewall, or add-on not started | Verify `<haos-lan-ip>` from Home Assistant **Settings -> System -> Network**; check router/client isolation. |
-| Phone on 4G/5G gets timeout | No tunnel configured or tunnel points at wrong port | Set up a tunnel to `http://local-whereabouts:8125` (or `<haos-lan-ip>:8125`); check cloudflared logs and DNS. |
-| Phone only reports when app is open | iOS permission missing | Grant **Always Allow**, **Precise Location**, and **Background App Refresh**. |
+| Phone on 4G/5G gets a timeout | No tunnel configured, or DNS not set up | Set up a tunnel as in [Pairing-Phones](Pairing-Phones), Step 4; check the cloudflared log and DNS. |
+| Tunnel answers `502`, or the cloudflared log says `no such host` | The tunnel uses the wrong address for the add-on. Earlier versions of these pages said `local-whereabouts`, which only exists for a local install. | Use `http://3047fb19-whereabouts:8125`, or the **Hostname** shown on the add-on's info page. `http://<haos-lan-ip>:8125` works too. |
+| Phone only reports when the app is open | Permission missing, or the phone puts the app to sleep | iPhone: grant **Always Allow**, **Precise Location**, and **Background App Refresh**. Android: allow location **all the time**, and exclude OwnTracks from battery optimization in Android's settings (**☰ → Status** shows whether it is). |
 | Overland keeps resending same batch | Response lost or body rewritten by a proxy | Ensure tunnel passes the response through unchanged (must include `"result":"ok"`). |
-| OwnTracks points ignored | Wrong message type or endpoint | Use `/ingest/owntracks` with HTTP headers auth; `_type` must be `location`, `waypoint`, or omitted. |
+| OwnTracks gets `200`, but no position appears | Wrong endpoint, or encrypted messages | Use `/ingest/owntracks` in HTTP mode. If the add-on log says that OwnTracks encrypts its messages, clear the encryption key in the app. Places saved in OwnTracks are ignored on purpose. |
 | Points stored but rejected | Accuracy >50 m, teleport, future timestamp, or duplicate | Check logger settings; wait for better fixes. Rejected points are stored with `is_valid = 0`, visible in logs/metrics. |
 | `stored: 0` on every request | Duplicate timestamps or logger sending stale queue | Check phone clock/time zone; rotate/restart logger queue. |
 | Test payload at `0,0` doesn't appear | Placeholder coordinates at null island may be teleport-filtered | Use a realistic synthetic coordinate near your map; use a test device. |
@@ -96,6 +98,8 @@ Expected: `{"result":"ok","stored":1,"valid":1,"rejected":0,"trips_started":0,"t
 | Symptom | Explanation | Adjustment |
 |---|---|---|
 | Short trips missing | Movement didn't exceed ~80 m and >2 m/s, or stayed below dwell threshold | Expected filter; longer movement starts a trip. |
+| Few or no drives from an Android phone | OwnTracks is in **Significant Changes** mode, which reports a new position only after about 500 m; or Whereabouts is older than 2.0.7 | Choose **Move** with the monitoring button on OwnTracks' map, and update Whereabouts. |
+| Walks from an Android phone missing; bike rides shown as drives | OwnTracks on Android doesn't report whether you are walking, cycling, or driving | Not possible with this app today. |
 | Trip takes long to finish after parking | Default dwell outside a zone is 180 s (inside zone 90 s) | Lower `trip_dwell_seconds` / `zone_dwell_seconds` in **Settings**, within 60–600 / 30–300 s. |
 | Trip never ends | Phone keeps sending slow fixes >50 m/2 m/s or still moving; or logger still reporting movement | Check logger behavior; trips with no fix for 6 hours are closed on startup recovery. |
 | Trip starts late | Start is backdated up to 60 s to parked anchors only | Small delay is normal; check intervals in logger. |
@@ -154,7 +158,7 @@ Expected: `{"result":"ok","stored":1,"valid":1,"rejected":0,"trips_started":0,"t
 ## Privacy/data questions during troubleshooting
 
 - Do not post `/data/whereabouts.db`, `/data/whereabouts_settings.json`, screenshots with real locations, or add-on logs containing device names/tokens publicly.
-- When asking for help, include: add-on version (`2.0.6`), host architecture (`amd64`/`aarch64`), map/routing mode, logger app, and a **redacted** log excerpt using placeholders like `<ingest-host>` and `<token>`.
+- When asking for help, include: add-on version (e.g. `2.0.7`), host architecture (`amd64`/`aarch64`), map/routing mode, logger app, and a **redacted** log excerpt using placeholders like `<ingest-host>` and `<token>`.
 
 ---
 

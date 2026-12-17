@@ -105,7 +105,7 @@ homeassistant/sensor/whereabouts_<slug>_last_trip/config
 
 ## Files and add-on configuration changes
 
-| Item | RoadTrack 1.x | Whereabouts 2.0.6 |
+| Item | RoadTrack 1.x | Whereabouts 2.0 |
 |---|---|---|
 | Add-on | `roadtrack` + optional `valhalla_gb` | Single `whereabouts` add-on (Valhalla bundled) |
 | Database | `/data/roadtrack.db` | `/data/whereabouts.db` (or legacy file reused on first upgrade) |

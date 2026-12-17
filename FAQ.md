@@ -10,7 +10,7 @@ Yes. Whereabouts is released under the **MIT License**. There is no account, sub
 
 ### What version is current, and which architectures are supported?
 
-The current add-on version is **2.0.6**. Pre-built multi-architecture images (`amd64` and `aarch64`) are published to GitHub Container Registry, so installation does not compile anything on your Home Assistant host.
+The current add-on version is **2.0.7**. Pre-built multi-architecture images (`amd64` and `aarch64`) are published to GitHub Container Registry, so installation does not compile anything on your Home Assistant host.
 
 ### Does my location data leave my server?
 
@@ -33,11 +33,16 @@ or add `https://github.com/MS2620/whereabouts` under **Settings -> Apps (Add-ons
 
 ### Which phones and logger apps are supported?
 
-Phone pairing is documented for **Overland** and **OwnTracks** on iOS, using the token-authenticated ingestion endpoints `POST /ingest/overland` and `POST /ingest/owntracks` on port `8125`. The backend parses Overland GeoJSON and OwnTracks JSON location messages, so other loggers that emit those formats may work, but the documented and tested setup is Overland or OwnTracks on iOS. See [Pairing-Phones](Pairing-Phones).
+- **iPhone:** Overland or OwnTracks.
+- **Android:** OwnTracks, with Whereabouts 2.0.7 or newer.
+
+Other loggers that send Overland GeoJSON or OwnTracks JSON may work too, but are not tested. Setup for both phones is in [Pairing-Phones](Pairing-Phones).
 
 ### Can I use Whereabouts on Android?
 
-The phone setup instructions in this project target Overland and OwnTracks on iOS. Whereabouts' server only cares about the HTTP payload format, so an Android logger that can POST Overland-style GeoJSON or OwnTracks location JSON with a bearer token to `/ingest/overland` or `/ingest/owntracks` is technically compatible, but it is not part of the documented setup and should be treated as unsupported/experimental.
+Yes, with [OwnTracks](https://play.google.com/store/apps/details?id=org.owntracks.android) and Whereabouts 2.0.7 or newer. Use its **Move** mode if you want your drives recorded: the default mode saves battery but can miss trips.
+
+OwnTracks on Android doesn't report whether you are walking, cycling, or driving. Walks are therefore not recorded as trips, and bike rides count as drives. Setup steps are in [Pairing-Phones](Pairing-Phones).
 
 ### Do I need a separate Valhalla add-on?
 
@@ -83,7 +88,7 @@ No. Tokens are shown once; the server stores only a SHA-256 hash. Use **Manage d
 
 ### Does it use a lot of phone battery?
 
-It can be tuned. Overland's recommended continuous mode with 10–15 m distance filter and 3–5 s moving interval is a balance between detail and battery. OwnTracks with significant-change mode while parked plus Move Mode/CarPlay/Driving shortcut avoids continuous GPS when stationary. Larger distance filters and longer intervals reduce battery use at the cost of route detail.
+It can be tuned. Overland's recommended continuous mode with 10–15 m distance filter and 3–5 s moving interval is a balance between detail and battery. OwnTracks on iPhone with significant-change mode while parked plus Move Mode/CarPlay/Driving shortcut avoids continuous GPS when stationary. On Android, **Move** keeps GPS on and uses more battery; **Significant Changes** uses much less but can miss trips. Larger distance filters and longer intervals reduce battery use at the cost of route detail.
 
 ### Will it drain my Home Assistant host's RAM/CPU?
 

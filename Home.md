@@ -13,9 +13,9 @@ Your family map, your journey history, your server.
   <img src="https://raw.githubusercontent.com/MS2620/whereabouts/main/screenshots/promo.webp" alt="Whereabouts demo: a live family map, arrival home, and a trip summary" width="900">
 </p>
 
-Whereabouts turns GPS updates from your household's phones (via **Overland** or **OwnTracks** on iOS) into a live family map, road-snapped journey history, and driving analytics inside Home Assistant — with location history stored in a local SQLite database on your own server.
+Whereabouts turns GPS updates from your household's phones (**Overland** on iPhone, **OwnTracks** on iPhone or Android) into a live family map, road-snapped journey history, and driving analytics inside Home Assistant — with location history stored in a local SQLite database on your own server.
 
-> **Current add-on version:** `2.0.6` · **Pre-built images:** `amd64` and `aarch64` (no compilation on your host) · **License:** MIT
+> **Current add-on version:** `2.0.7` · **Pre-built images:** `amd64` and `aarch64` (no compilation on your host) · **License:** MIT
 
 ---
 

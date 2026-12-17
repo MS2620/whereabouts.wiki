@@ -34,7 +34,7 @@ Whereabouts is built local-first: your family's location history stays on your H
 - The server stores only the **SHA-256 hash**, and compares presented tokens in **constant time** against every stored hash. There is no plaintext token table to leak.
 - Rotating a token (**Manage devices → Replace token**) invalidates the old token immediately while preserving trip history.
 - Devices that have never recorded data can be removed; devices with history return `409` so evidence/history is preserved, and their token can still be rotated.
-- Ingestion requests without a valid `Authorization: Bearer <token>` get `401`.
+- Ingestion requests without a valid token get `401`. The token is sent as `Authorization: Bearer <token>`, or as the password of HTTP Basic authentication (OwnTracks).
 
 ### UI access
 

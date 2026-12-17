@@ -1,6 +1,6 @@
 # Installation
 
-Whereabouts 2.0.6 ships as a **single Home Assistant add-on** with pre-built multi-architecture images (`amd64` and `aarch64`) published to GitHub Container Registry (`ghcr.io/ms2620/whereabouts-{arch}`). Installation does not compile anything on your Home Assistant host and does **not** require a separate Valhalla add-on — Valhalla is bundled inside the Whereabouts container.
+Whereabouts 2.0.7 ships as a **single Home Assistant add-on** with pre-built multi-architecture images (`amd64` and `aarch64`) published to GitHub Container Registry (`ghcr.io/ms2620/whereabouts-{arch}`). Installation does not compile anything on your Home Assistant host and does **not** require a separate Valhalla add-on — Valhalla is bundled inside the Whereabouts container.
 
 ---
 
@@ -11,7 +11,7 @@ Whereabouts 2.0.6 ships as a **single Home Assistant add-on** with pre-built mul
 - Port **`8125/tcp`** reachable by your phones (LAN directly, or through a tunnel for remote/4G/5G ingestion — see [Pairing-Phones](Pairing-Phones)).
 - Home Assistant's ingress panel (the sidebar entry) opens on internal port **`8099`**. That port is never published to the host and is protected by Home Assistant authentication/MFA.
 
-> **Tip:** Do not install the legacy `valhalla_gb` companion add-on for a new 2.0 installation. It existed only for RoadTrack 1.x; Whereabouts 2.0 includes built-in Valhalla.
+> **Tip:** You don't need a separate Valhalla add-on: Whereabouts 2.0 includes it. The old `valhalla_gb` add-on for RoadTrack 1.x is no longer offered in the store.
 
 ---
 
@@ -56,7 +56,7 @@ The first start runs database migrations and starts both the Ingress UI listener
 
 1. **Open the Web UI** from the Home Assistant sidebar. The UI is served through Ingress and uses your Home Assistant authentication.
 2. **Complete or dismiss the first-run setup** in **Maps & Routing** (globe icon). By default the map uses online tiles and road matching follows your configured mode — see [Maps-and-Routing](Maps-and-Routing).
-3. **Add your first phone** by clicking **Add another phone** or **Manage devices**. Copy the one-time bearer token immediately, then configure Overland or OwnTracks — see [Pairing-Phones](Pairing-Phones).
+3. **Add your first phone** by clicking **Add another phone** or **Manage devices**. Copy the one-time token immediately, then set up Overland (iPhone) or OwnTracks (iPhone or Android) — see [Pairing-Phones](Pairing-Phones).
 4. **Optional:** Open **Settings** (gear icon) to set display units (`imperial` or `metric`), dwell delays, and speeding/braking/acceleration thresholds without restarting the add-on.
 
 ---

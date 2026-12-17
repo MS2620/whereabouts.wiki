@@ -1,11 +1,11 @@
 # Pairing Phones
 
-Whereabouts receives location batches from phones over HTTP using a **per-device 256-bit bearer token**. Each phone gets its own device entry and token. Tokens are shown **once** at creation; the server stores only a SHA-256 hash.
+Whereabouts receives positions from phones over HTTP, protected by a **per-device 256-bit token**. Each phone gets its own device entry and token. Tokens are shown **once** at creation; the server stores only a SHA-256 hash.
 
 Supported logger formats:
 
-- **Overland (iOS)** — posts GeoJSON batches to `POST /ingest/overland`.
-- **OwnTracks (iOS)** — posts OwnTracks location JSON to `POST /ingest/owntracks`.
+- **Overland** (iPhone) — posts GeoJSON batches to `POST /ingest/overland`.
+- **OwnTracks** (iPhone and Android) — posts OwnTracks location JSON to `POST /ingest/owntracks`.
 
 Both endpoints live on the dedicated ingestion listener at port **`8125/tcp`**. The UI listener on port `8099` has no ingest routes and must never be exposed publicly.
 
@@ -33,11 +33,13 @@ Both endpoints live on the dedicated ingestion listener at port **`8125/tcp`**. 
 
 ---
 
-## Step 2 — Configure the phone logger
+## Step 2 — Set up the app on the phone
 
-### iOS permissions (both apps)
+In the tables below, `<token>` is the device token from Step 1 and `<ingest-host>` is your HTTPS tunnel hostname from Step 4. If the phone only needs to report from your home network, use `http://<haos-lan-ip>:8125` instead of `https://<ingest-host>`.
 
-Grant:
+### iPhone: Overland or OwnTracks
+
+Grant the app:
 
 - **Always Allow** location access
 - **Precise Location**
@@ -45,20 +47,47 @@ Grant:
 
 Without these, iOS suspends or coarsens location updates when the screen is locked.
 
-### Recommended settings
+Recommended settings:
 
-| Setting | Overland (iOS) | OwnTracks (iOS) + CarPlay / Driving Shortcut |
+| Setting | Overland | OwnTracks + CarPlay / Driving Shortcut |
 |---|---|---|
 | Logging mode | Continuous (`Automotive`) | Significant while parked; Move Mode while driving |
 | Distance filter | 10–15 m (5 m in towns) | `locatorDisplacement`: 20–25 m |
 | Time interval | 3–5 s while moving | `locatorInterval`: 10–15 s |
 | Upload interval | 15 s batch while driving | Immediate HTTP POST |
-| Endpoint | `https://<ingest-host>/ingest/overland` | `https://<ingest-host>/ingest/owntracks` |
-| Auth | Access Token (`Authorization: Bearer <token>`) | `HTTP Headers`: `Authorization: Bearer <token>` |
+| Endpoint | `https://<ingest-host>/ingest/overland` | Mode `HTTP`, URL `https://<ingest-host>/ingest/owntracks` |
+| Sign-in | `<token>` as the Access Token | **Authentication** and **Password** switched on: any UserID, `<token>` as the password |
 
-Replace `<ingest-host>` with your LAN address/port or your HTTPS tunnel hostname, and `<token>` with the device token from Step 1. For local LAN-only ingestion you can use `http://<haos-lan-ip>:8125`; for remote/4G/5G use an HTTPS tunnel as described below.
+If you set up OwnTracks earlier with the HTTP header `Authorization: Bearer <token>`, it keeps working.
 
 > **Tip:** Overland only deletes a batch from the phone after the response contains `"result": "ok"`. Whereabouts always includes that key on `/ingest/overland` responses, including for batches with no usable points, so the phone queue does not get stuck. Do not proxy or rewrite the response body.
+
+### Android: OwnTracks
+
+Needs Whereabouts 2.0.7 or newer. Tested with OwnTracks 2.6.0 in an Android 14 emulator; if something doesn't work on your phone, please [open an issue](https://github.com/MS2620/whereabouts/issues).
+
+1. Install [OwnTracks](https://play.google.com/store/apps/details?id=org.owntracks.android) and open it. When it asks, allow location **all the time**, and allow notifications.
+2. Open **☰ → Preferences → Connection** and fill in:
+
+   | Field | Value |
+   |---|---|
+   | Mode | `HTTP` |
+   | URL | `https://<ingest-host>/ingest/owntracks` |
+   | Username | anything, for example `phone`, but not empty |
+   | Password | `<token>` |
+
+3. Go back to the map and tap the monitoring button in the bar at the top. Choose the mode:
+
+   | Mode | What you get |
+   |---|---|
+   | **Move** | Drives recorded in detail, with live speed. GPS stays on, so it uses more battery. |
+   | **Significant Changes** (default) | Saves battery. A new position only after about 500 m, and every 15 minutes or so while the phone stays put. Good for places, but it can miss trips. |
+
+4. Open **☰ → Status**. `Response 200, (0 msgs received)` means it works. `HTTP code 401` means the token is wrong.
+
+If positions stop while the phone is locked, exclude OwnTracks from battery optimization in Android's settings.
+
+> **Good to know:** OwnTracks on Android doesn't report whether you are walking, cycling, or driving. Walks are therefore not recorded as trips, and bike rides count as drives.
 
 ### Overland payload shape
 
@@ -78,21 +107,22 @@ Overland sends a GeoJSON `FeatureCollection` (a single `Feature`, a list, or `{ 
 
 ### OwnTracks payload shape
 
-OwnTracks sends a location object (or a list / `{ "locations": [...] }`). Whereabouts accepts `_type` values `location`, `waypoint`, or missing, and reads:
+OwnTracks sends one location object per request (a list or `{ "locations": [...] }` is accepted too). Whereabouts uses messages whose `_type` is `location` or missing, and reads:
 
 | Property | Notes |
 |---|---|
 | `lat`, `lon` | decimal degrees |
 | `tst` (or `timestamp` / `created_at`) | Unix seconds or ISO timestamp |
 | `acc` | accuracy in meters |
-| `vel` | km/h; negative values become unknown speed |
+| `vel` | km/h; negative values become unknown speed. Android leaves out a zero, which counts as standing still in Move mode |
 | `cog` (or `bear`) | course/bearing degrees |
 | `alt` | altitude meters |
 | `motion` (or `activity`) | used for travel mode detection |
 | `batt` | battery percent |
-| `batt_charging` (or `bs`) | charging state |
+| `bs` (or `batt_charging`) | charging state |
+| `t`, `created_at` | a ping (`"t": "p"`) sent 5 minutes or more after its position means that the phone is still there |
 
-OwnTracks messages of other `_type` values (e.g. transitions) are ignored. Configure OwnTracks HTTP mode with the header `Authorization: Bearer <token>` and the URL `https://<ingest-host>/ingest/owntracks`.
+Other messages, such as saved places and transitions, are accepted and ignored. Encrypted messages can't be read: leave the encryption key in the app empty.
 
 ---
 
@@ -131,18 +161,18 @@ A successful overland response looks like:
 {"result":"ok","stored":1,"valid":1,"rejected":0,"trips_started":0,"trips_finished":0}
 ```
 
-For OwnTracks, expect the same counters without `"result"`:
+`/ingest/owntracks` always answers with an empty list, because OwnTracks expects a list of messages:
 
 ```json
-{"stored":1,"valid":1,"rejected":0,"trips_started":0,"trips_finished":0}
+[]
 ```
 
 Error responses:
 
 | Status | Meaning |
 |---|---|
-| `401` | Missing or invalid `Authorization: Bearer <token>` |
-| `400` | Body is empty or not valid JSON |
+| `401` | Token missing or wrong |
+| `400` | Body is not valid JSON, or empty (Overland only) |
 
 A point with `0,0` coordinates is a placeholder; it may be dropped by the teleport guard or appear briefly. Use a test device if you don't want synthetic data in history, then rotate/remove as needed.
 
@@ -159,10 +189,10 @@ With the Home Assistant `cloudflared` add-on, add a hostname mapping such as:
 ```yaml
 additional_hosts:
   - hostname: track-ingest.example.com
-    service: http://local-whereabouts:8125
+    service: http://3047fb19-whereabouts:8125
 ```
 
-Use `http://<haos-lan-ip>:8125` instead of `http://local-whereabouts:8125` if `cloudflared` runs with `host_network` or on another machine.
+`3047fb19-whereabouts` is the add-on's hostname when it was installed from the repository; a local install (README Option B) is `local-whereabouts`. If yours differs, use the **Hostname** shown on the add-on's info page. Use `http://<haos-lan-ip>:8125` if `cloudflared` runs with `host_network` or on another machine.
 
 Then set your logger endpoint to:
 
@@ -184,7 +214,7 @@ As a Web Application Firewall (WAF) rule on the tunnel hostname:
 - Allow only paths under `/ingest/` (i.e. `/ingest/overland` and `/ingest/owntracks`).
 - Block everything else, especially `/`, `api/*`, and `ws`.
 
-Even if someone discovers the tunnel hostname, they cannot reach the UI or read location data; all ingest requests still require a valid per-device bearer token, compared in constant time against stored hashes.
+Even if someone discovers the tunnel hostname, they cannot reach the UI or read location data; all ingest requests still require a valid per-device token, compared in constant time against stored hashes.
 
 > **Alternative:** If your phones are always on home Wi-Fi or you use a VPN back home, skip the tunnel and point loggers at `http://<haos-lan-ip>:8125`.
 
@@ -197,7 +227,7 @@ Even if someone discovers the tunnel hostname, they cannot reach the UI or read 
 | Parsing | Overland GeoJSON and OwnTracks JSON are normalized to a common point shape (timestamp, lat/lon, accuracy, speed, bearing, altitude, activity, battery, charging). |
 | Duplicate timestamps | Dropped per batch and against the database, so logger retries are harmless. |
 | Quality filters | Fixes with accuracy worse than 50 m, implied speed above 61 m/s (teleport guard, needs two agreeing fixes), timestamps more than 15 minutes in the future, and slow parked wandering under 30 m are stored as rejected (`is_valid = 0`) with a reject reason. |
-| Trip detection | A device becomes **MOVING** above ~80 m displacement and >2 m/s (or with an automotive activity label). It enters **DWELL_PENDING** after >45 s below 0.8 m/s, then finalises after `trip_dwell_seconds` outside a zone or `zone_dwell_seconds` inside a Home Assistant zone. |
+| Trip detection | A device becomes **MOVING** above ~80 m displacement and >2 m/s (or with an automotive activity label). For a phone that reports every few seconds, 80 m within a minute at >4.5 m/s is enough. It enters **DWELL_PENDING** after >45 s below 0.8 m/s, then finalises after `trip_dwell_seconds` outside a zone or `zone_dwell_seconds` inside a Home Assistant zone. |
 | Delayed batches | Offline/delayed batches are archived and replayed in order, but never rewind the live position, place, battery, or dwell anchor. |
 | Crash/restart recovery | On startup, trips in `finalising` are requeued, and active trips with no fix for 6 hours are closed. |
 
@@ -208,8 +238,9 @@ See [Troubleshooting](Troubleshooting) if points are not appearing or trips are 
 ## Battery and data usage tips
 
 - **Overland:** 10–15 m distance filter with 3–5 s intervals while moving and 15 s batches is a good balance between route detail and battery. Use a larger distance filter if you only need place-level tracking.
-- **OwnTracks:** Significant-change mode while parked plus a Move Mode / CarPlay / Driving shortcut avoids continuous GPS while stationary.
-- **Cycling and walking:** activity labels from the phone's motion coprocessor (e.g. `walking`, `cycling`, `automotive`) improve travel-mode detection and hide car speed-limit alerts when on foot or on a bike.
+- **OwnTracks on iPhone:** Significant-change mode while parked plus a Move Mode / CarPlay / Driving shortcut avoids continuous GPS while stationary.
+- **OwnTracks on Android:** **Move** keeps GPS on. If that uses too much battery, raise **Preferences → Advanced → Location interval (Move mode)**, or use **Significant Changes** and accept that trips can be missing.
+- **Cycling and walking (iPhone):** activity labels from the phone's motion coprocessor (e.g. `walking`, `cycling`, `automotive`) improve travel-mode detection and hide car speed-limit alerts when on foot or on a bike.
 - **Battery level:** Both loggers report battery percentage and charging state, shown live on the map and in MQTT attributes.
 
 ---
